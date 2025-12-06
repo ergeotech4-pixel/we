@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <title>BN West Geotechnical inspection — 2025.12.06</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      background: #f4f6f8;
+    }
+    .wrapper {
+      width: 1000px;
+      background: #fff;
+      border: 3px solid #003366;
+      border-radius: 8px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.2);
+      margin-top: 20px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(90deg, #e6f0ff, #f7fbff);
+      border-bottom: 4px solid #003366;
+      padding: 6px 18px;
+      border-radius: 6px 6px 0 0;
+    }
+    header img { height: 35px; }
+    header h1 {
+      font-size: 20px;
+      color: #003366;
+      text-align: center;
+      flex-grow: 1;
+      margin: 0 10px;
+      line-height: 1.4;
+      font-weight: 600;
+    }
+
+    .container { position: relative; display: inline-block; width: 100%; }
+    .base { width: 100%; border-top: 3px solid #003366; }
+
+    .hotspot {
+      position: absolute;
+      width: 60px; height: 60px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .popup {
+      position: absolute; left: 0; top: 10px;
+      width: 100%;
+      background: #fff;
+      padding: 10px;
+      border: 3px solid red;
+      box-shadow: 2px 2px 5px #aaa;
+      z-index: 10;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(30px);
+      transition: opacity .4s ease, transform .4s ease;
+    }
+    .popup.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
+
+    .popup h3 {
+      font-size: 20px;
+      background: orange;
+      color: #000;
+      margin: -10px -10px 10px -10px;
+      padding: 6px 10px;  
+}
+    .close {
+      float: right;
+      font-size: 28px;
+      font-weight: bold;
+      color: #000;
+      cursor: pointer;
+    }
+
+    /* 🟦 Тэмдэглэл */
+    .note-section {
+      background: #e8f3ff;
+      border: 1px solid #bcd6f7;
+      border-radius: 6px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    /* 🟨 Зөвлөмж */
+    .recommend {
+      background: #fff9e6;
+      border: 1px solid #f0d878;
+      border-radius: 6px;
+      padding: 10px;
+      margin-top: 10px;
+    }
+    .recommend ul { margin: 0; padding-left: 18px; }
+
+    .section-title { color: #003366; font-weight: bold; border-bottom: 1px solid #ccc; margin: 8px 0 6px; }
+    .ok { color: green; font-weight: bold; }
+    .notok { color: red; font-weight: bold; }
+
+    .cols { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+    .colL { flex: 1 1 38%; min-width: 300px; display: flex; justify-content: center; position: relative; }
+    .colR { flex: 1 1 60%; min-width: 420px; }
+
+    .colL img { width: 100%; border: 1px solid #ccc; border-radius: 6px; object-fit: contain; }
+
+    /* Marker */
+    .marker {
+      position: absolute;
+      width: 35px;
+      height: 35px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.9);
+      border: 2px solid #003366;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      color: #003366;
+      transition: 0.3s;
+    }
+    .marker.active {
+      background: red;
+      color: white;
+      border-color: darkred;
+      transform: scale(1.2);
+    }
+
+    .slides { position: relative; width: 100%; height: 360px; margin-top: 8px; }
+    .slide { display: none; }
+    .slide img {
+      width: 100%; height: 360px; object-fit: cover;
+      border: 1px solid #ccc; border-radius: 6px;
+    }
+    .nav {
+      position: absolute; top: 50%; transform: translateY(-50%);font-size: 36px;
+      padding: 10px 10px; background: rgba(0,0,0,.5); color: #fff;
+      font-weight: bold; cursor: pointer; user-select: none; border-radius: 3px;
+    }
+    .nav.prev { left: 0; } .nav.next { right: 0; }
+    .nav:hover { background: rgba(0,0,0,.8); }
+  </style>
+
+  <script>
+    function openPopup(id) {
+      document.querySelectorAll('.popup').forEach(p => p.classList.remove('show'));
+      document.getElementById(id).classList.add('show');
+      initSlides(id);
+    }
+    function closePopup(id) { document.getElementById(id).classList.remove('show'); }
+
+    const slideIndex = {};
+    function initSlides(popupId) {
+      const groups = new Set();
+      document.querySelectorAll(`#${popupId} .slide`).forEach(s => {
+        s.style.display = 'none';
+        s.classList.forEach(c => { if (c.startsWith('r')) groups.add(c); });
+      });
+      groups.forEach(g => {
+        slideIndex[g] = 1;
+        const gSlides = document.querySelectorAll(`#${popupId} .slide.${g}`);
+        if (gSlides.length) gSlides[0].style.display = 'block';
+      });
+      updateMarkers(popupId, 1);
+    }
+    function plusSlides(n, group, popupId) {
+      const gSlides = document.querySelectorAll(`#${popupId} .slide.${group}`);
+      if (!gSlides.length) return;
+      if (!slideIndex[group]) slideIndex[group] = 1;
+      slideIndex[group] += n;
+      if (slideIndex[group] > gSlides.length) slideIndex[group] = 1;
+      if (slideIndex[group] < 1) slideIndex[group] = gSlides.length;
+      gSlides.forEach(s => s.style.display = 'none');
+      gSlides[slideIndex[group]-1].style.display = 'block';
+      updateMarkers(popupId, slideIndex[group]);
+    }
+    function updateMarkers(popupId, index){
+      document.querySelectorAll(`#${popupId} .marker`).forEach((m,i)=>{
+        m.classList.toggle('active', i+1===index);
+      });
+    }
+  </script>
+</head>
+<body>
+  <div class="wrapper">
+    <header>
+      <img src="logo.png" alt="Company Logo">
+      <h1>Барууннаран баруун уурхайн геотехникийн төлөвлөгөөт үзлэг, шалгалт — 2025.12.06</h1>
+    </header>
+
+    <div class="container">
+      <img src="plan.JPG" alt="Base Plan" class="base">
+<!-- 🟨 Хяналтын хуудасны hotspot -->
+<div class="hotspot" 
+     style="top:710px; left:1px; width:350px; height:45px; 
+            background:rgba(0,51,102,0.9); color:#fff; 
+            display:flex; align-items:center; justify-content:center; 
+            border-radius:8px; font-weight:bold; font-size:15px;
+            box-shadow:0 0 6px rgba(0,0,0,0.3); cursor:pointer;"
+     onclick="openPopup('popupChecklist')">
+  📋 Хяналтын хуудас
+</div>
+
+<!-- 🟩 Хяналтын хуудасны popup -->
+<div id="popupChecklist" class="popup" style="width:100%; left:0%; top:20px; border-color:#003366;">
+  <span class="close" onclick="closePopup('popupChecklist')">[x]</span>
+  <h3>Хяналтын хуудас</h3>
+  <div style="display:flex; justify-content:center; align-items:center; padding:10px;">
+    <img src="list.jpg"
+         style="max-width:50%; height:auto; border:2px solid #003366; border-radius:8px;">
+    <img src="list1.jpg"
+         style="max-width:50%; height:auto; border:2px solid #003366; border-radius:8px;">
+  </div>
+</div>
+
+      <!-- Grid marker hotspot (approx layout) -->
+      <div class="hotspot" style="left:190px; top:20px;" onclick="openPopup('popup1')"></div>
+      <div class="hotspot" style="left:460px; top:230px;" onclick="openPopup('popup2')"></div>
+      <div class="hotspot" style="left:600px; top:310px;" onclick="openPopup('popup3')"></div>
+      <div class="hotspot" style="left:720px; top:750px;" onclick="openPopup('popup4')"></div>
+
+
+      <!-- ============ Popup Template (1–4) ============ -->
+      <!-- Popup 1 -->
+      <div id="popup1" class="popup">
+        <span class="close" onclick="closePopup('popup1')">[x]</span>
+        <h3>Хойд хаягдлын овоолгын төлөвлөгөөт үзлэг, шалгалт</h3>
+        <div class="cols">
+          <div class="colL">
+            <img src="1.JPG">
+            <div class="marker" style="left:1%; top:40.1%;">1</div>
+            <div class="marker" style="left:20.5%; top:50.8%;">2</div>
+            <div class="marker" style="left:50.9%; top:48.1%;">3</div>
+            <div class="marker" style="left:78.1%; top:39.8%;">4</div>
+          </div>
+          <div class="colR">
+            <div class="note-section">
+              <div class="section-title">Тэмдэглэл</div>
+              <p class="ok">✅ Хөмсөг стандартын дагуу хийгдсэн</p>
+              <p class="notok">❗ Ажиглалтын 4-р цэгт 20м урттай цууралт шинээр үүссэн</p>
+            </div>
+            <div class="recommend">
+              <div class="section-title">Зөвлөмж</div>
+<ul>
+  <li>Цууралт үүссэн хэсгүүдэд ажиллах тохиолдолд аюулгүйн зайд буулгалт авч дозероор түрж тэлэлтийг хийнэ.</li>
+  <li>Ирмэг дагуу үүссэн цууралт болон геотехникийн аюулуудад ямар нэгэн хариу арга хэмжээг авсан тохиолдолд фото зургаар баримтжуулан мэйл-р геотехникийн инженерт мэдэгдэнэ үү.</li>
+</ul>
+</div>
+            <div class="slides">
+              <div class="slide r1"><img src="1.1.jpg"></div>
+              <div class="slide r1"><img src="1.2.jpg "></div>
+              <div class="slide r1"><img src="1.3.jpg "></div>
+              <div class="slide r1"><img src="1.4.jpg "></div>
+              <div class="nav prev" onclick="plusSlides(-1,'r1','popup1')">&#10094;</div>
+              <div class="nav next" onclick="plusSlides(1,'r1','popup1')">&#10095;</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Popup 2 -->
+      <div id="popup2" class="popup">
+        <span class="close" onclick="closePopup('popup2')">[x]</span>
+        <h3>Уурхайн гадна ирмэгийн геотехникийн үзлэг, шалгалт</h3>
+        <div class="cols">
+          <div class="colL">
+            <img src="2.JPG">
+            <div class="marker" style="left:19%; top:50.6%;">1</div>
+            <div class="marker" style="left:70.2%; top:18.4%;">2</div>
+            <div class="marker" style="left:72.7%; top:35.7%;">3</div>
+            <div class="marker" style="left:42%; top:50.5%;">4</div>
+          </div>
+          <div class="colR">
+            <div class="note-section">
+              <div class="section-title">Тэмдэглэл</div>
+              <p class="ok">✅ Хөмсөг стандартын дагуу хийгдсэн.</p>
+              <p class="ok">✅ Хуучин цууралт тэлээгүй.</p>
+              <p class="ok">✅ Шинээр цууралт үүсээгүй</p>
+            </div>
+            <div class="recommend">
+              <div class="section-title">Зөвлөмж</div>
+<ul>
+  <li>Уурхайн гадна ирмэгийн хамгаалалтын хөмсгийг стандартын дагуу тогтмол хийх.</li>
+  <li>Гадна ирмэг дагуу шинээр цууралт, хагарал зэрэг геотехникийн аюулыг илрүүлсэн тохиолдолд геотехникийн инженерт яаралтай мэдэгдэх.</li>
+</ul>
+</div>
+            <div class="slides">
+              <div class="slide r2"><img src="2.1.JPG"></div>
+              <div class="slide r2"><img src="2.2.JPG "></div>
+              <div class="slide r2"><img src="2.3.JPG "></div>
+              <div class="slide r2"><img src="2.4.JPG "></div>
+              <div class="nav prev" onclick="plusSlides(-1,'r2','popup2')">&#10094;</div>
+              <div class="nav next" onclick="plusSlides(1,'r2','popup2')">&#10095;</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Popup 3 -->
+      <div id="popup3" class="popup">
+        <span class="close" onclick="closePopup('popup3')">[x]</span>
+        <h3>Уурхайн хажуу налуугийн геотехникийн үзлэг, шалгалт</h3>
+        <div class="cols">
+          <div class="colL">
+            <img src="3.JPG">
+            <div class="marker" style="left:30%; top:45.5%;">1</div>
+            <div class="marker" style="left:72.7%; top:19.9%;">2</div>
+            <div class="marker" style="left:72.6%; top:30.3%;">3</div>
+            <div class="marker" style="left:50.4%; top:42.8%;">4</div>
+          </div>
+          <div class="colR">
+            <div class="note-section">
+              <div class="section-title">Тэмдэглэл</div>
+              <p class="ok">✅ Уурхайн хажуу налуу геотехникийн зураг төслийн параметрийн дагуу хйигдсэн</p>
+              <p class="ok">✅ Уурхайн хажуугаас сул чулуулгийн нуралт байхгүй</p>
+              <p class="ok">✅ Шинээр цууралт үүсээгүй</p>
+            </div>
+            <div class="recommend">
+              <div class="section-title">Зөвлөмж</div>
+<ul>
+  <li>Хажуу налуугийн дизайныг гаргаж ажиллахдаа геотехникийн параметрийн утгуудыг дагаж мөрдөж ажиллах ба хананд саравч үүсгэхгүйгээр дизайны дагуу налууг гаргаж, сайтар ханыг цэвэрлэж ажиллах.</li>
+  <li>Ажлын ба ажлын бус хажуу налуу буюу доголын аюулгүйн хамгаалалтын хөмсгийг тавихдаа ажлын паспортын дагуу тогтмол хийх.</li>
+</ul>
+</div>
+            <div class="slides">
+              <div class="slide r3"><img src="3.1.jpg "></div>
+              <div class="slide r3"><img src="3.2.JPG "></div>
+              <div class="slide r3"><img src="3.3.JPG "></div>
+              <div class="slide r3"><img src="3.4.jpg "></div>
+              <div class="nav prev" onclick="plusSlides(-1,'r3','popup3')">&#10094;</div>
+              <div class="nav next" onclick="plusSlides(1,'r3','popup3')">&#10095;</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Popup 4 -->
+      <div id="popup4" class="popup">
+        <span class="close" onclick="closePopup('popup4')">[x]</span>
+        <h3>Урд хаягдлын овоолгын төлөвлөгөөт үзлэг, шалгалт </h3>
+        <div class="cols">
+          <div class="colL">
+            <img src="4.JPG">
+            <div class="marker" style="left:15.0%; top:47.4%;">1</div>
+            <div class="marker" style="left:20%; top:76%;">2</div>
+            <div class="marker" style="left:65.1%; top:76.5%;">3</div>
+            <div class="marker" style="left:89.3%; top:35.6%;">4</div>
+          </div>
+          <div class="colR">
+            <div class="note-section">
+              <div class="section-title">Тэмдэглэл</div>
+              <p class="ok">✅ Хөмсөг стандартын дагуу хийгдсэн</p>
+              <p class="ok">✅ Хуучин цууралт тэлээгүй</p>
+<p class="notok">❗ Ажиглалтын 1-р цэгт 10м урттай цууралт шинээр үүссэн</p>
+            </div>
+            <div class="recommend">
+              <div class="section-title">Зөвлөмж</div>
+<ul>
+  <li>Хагарал, цууралттай хэсгүүдэд буулгалт авах, техник явах тохиолдолд аюулгүй зайд буулгалт авч дозер ашиглан тэлэлтийг хийж ажиллана.</li>
+  <li>Ирмэг дагуу үүссэн цууралт болон геотехникийн аюулуудад ямар нэгэн хариу арга хэмжээг авсан тохиолдолд фото зургаар баримтжуулан мэйл-р геотехникийн инженерт мэдэгдэнэ үү.</li>
+</ul>
+</div>
+            <div class="slides">
+              <div class="slide r4"><img src="4.1.jpg"></div>
+              <div class="slide r4"><img src="4.2.jpg"></div>
+              <div class="slide r4"><img src="4.3.jpg"></div>
+              <div class="slide r4"><img src="4.4.jpg"></div>
+              <div class="nav prev" onclick="plusSlides(-1,'r4','popup4')">&#10094;</div>
+              <div class="nav next" onclick="plusSlides(1,'r4','popup4')">&#10095;</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</body>
+</html>
